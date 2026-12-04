@@ -1,0 +1,83 @@
+name: Cloud Render 15s Shorts
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render-shorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-liberation fonts-dejavu-core
+
+      - name: Install Node & Python dependencies
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+          pip install numpy
+
+      - name: Render 3D frames in headless Chromium
+        run: node scripts/render.mjs
+
+      - name: Synthesize synced audio track
+        run: python3 scripts/audio.py
+
+      - name: Encode final MP4 and verification contact sheet
+        run: |
+          mkdir -p output preview
+          ffmpeg -y -framerate 30 -i frames/frame_%04d.jpg -i output/audio.wav \
+            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -shortest -movflags +faststart \
+            output/why_99_quit_day3_15s.mp4
+
+          ffmpeg -y -i frames/frame_%04d.jpg \
+            -vf "select='not(mod(n,37))',scale=270:480,tile=4x3:padding=4:margin=4" \
+            -fps_mode passthrough -frames:v 1 -q:v 3 preview/contact_sheet.jpg
+
+          ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_name,width,height,r_frame_rate \
+            -of default=noprint_wrappers=1 output/why_99_quit_day3_15s.mp4 > preview/render_info.txt
+          cat preview/render_info.txt
+
+      - name: Upload MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: why_99_quit_day3_15s
+          path: |
+            output/why_99_quit_day3_15s.mp4
+            preview/contact_sheet.jpg
+            preview/render_info.txt
+
+      - name: Publish Release with direct MP4 download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-render
+          name: Latest 15s Shorts Cloud Render
+          body: Automated Three.js + Playwright + FFmpeg cloud render.
+          files: |
+            output/why_99_quit_day3_15s.mp4
+            preview/contact_sheet.jpg
+            preview/render_info.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
+  <title>Why 99% Quit on Day 3</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #070b16;
+      font-family: 'Inter', 'Liberation Sans', 'DejaVu Sans', Arial, sans-serif;
+    }
+    #stage {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+    }
+    canvas#webgl {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      display: block;
+    }
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(0,0,0,0) 45%, rgba(4,7,16,0.58) 100%),
+        linear-gradient(to bottom, rgba(4,7,16,0.55) 0%, rgba(4,7,16,0) 24%, rgba(4,7,16,0) 74%, rgba(4,7,16,0.72) 100%);
+    }
+    .hud-top {
+      position: absolute;
+      top: 175px;
+      left: 72px;
+      right: 72px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      pointer-events: none;
+    }
+    .pill-row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .day-badge {
+      padding: 12px 28px;
+      border-radius: 999px;
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #e6f4ff;
+      background: rgba(14, 24, 48, 0.85);
+      border: 2px solid rgba(72, 187, 255, 0.55);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+    .day-badge.danger {
+      color: #ffe8e8;
+      background: rgba(65, 12, 18, 0.88);
+      border-color: rgba(255, 82, 82, 0.85);
+    }
+    .day-badge.gold {
+      color: #fff6d6;
+      background: rgba(58, 38, 6, 0.9);
+      border-color: rgba(255, 196, 54, 0.95);
+    }
+    .counter-box {
+      padding: 12px 26px;
+      border-radius: 16px;
+      background: rgba(10, 16, 32, 0.85);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .counter-label {
+      font-size: 24px;
+      font-weight: 700;
+      color: #93a8c7;
+      letter-spacing: 1px;
+    }
+    .counter-val {
+      font-size: 40px;
+      font-weight: 900;
+      color: #4be3ff;
+      font-variant-numeric: tabular-nums;
+    }
+    .counter-val.low { color: #ff5c5c; }
+    .counter-val.gold { color: #ffcb47; }
+
+    .headline {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 74px;
+      font-weight: 900;
+      line-height: 1.06;
+      letter-spacing: -1px;
+      color: #ffffff;
+      text-transform: uppercase;
+      text-shadow: 0 6px 26px rgba(0, 0, 0, 0.85);
+    }
+    .headline .accent-cyan { color: #4be3ff; }
+    .headline .accent-red { color: #ff5757; }
+    .headline .accent-gold { color: #ffcb47; }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 330px;
+      left: 72px;
+      right: 72px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      pointer-events: none;
+    }
+    .caption-pill {
+      padding: 18px 38px;
+      border-radius: 20px;
+      background: rgba(8, 12, 24, 0.86);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      font-size: 48px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #ffffff;
+      text-transform: uppercase;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    .sub-caption {
+      font-size: 32px;
+      font-weight: 700;
+      color: #b7c8e2;
+      letter-spacing: 0.5px;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.9);
+    }
+    .progress-wrap {
+      width: 560px;
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 10%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+    }
+    .progress-fill.gold {
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+    }
+    .progress-fill.red {
+      background: linear-gradient(90deg, #ef4444, #f97316);
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="webgl"></canvas>
+    <div class="vignette"></div>
+
+    <div class="hud-top">
+      <div class="pill-row">
+        <div id="dayBadge" class="day-badge">DAY 1</div>
+        <div class="counter-box">
+          <span class="counter-label">ACTIVE</span>
+          <span id="activeCount" class="counter-val">100%</span>
+        </div>
+      </div>
+      <div id="headline" class="headline">
+        WHY <span class="accent-red">99%</span> QUIT<br />ON DAY 3
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="captionPill" class="caption-pill">HIGH MOTIVATION</div>
+      <div class="progress-wrap">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <div id="subCaption" class="sub-caption">Everyone starts fast.</div>
+    </div>
+  </div>
+
+  <script type="module" src="/scene.js"></script>
+</body>
+</html>
